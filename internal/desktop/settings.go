@@ -33,7 +33,7 @@ func (s *SettingsService) Load(ctx context.Context) (SettingsState, error) {
 	}
 	preferences, complete, err := s.settings.Load(ctx)
 	if err != nil {
-		slog.Error("could not load local settings")
+		slog.Error("could not load local settings", "error", err)
 		return SettingsState{}, errors.New("FitTrack couldn't load your settings. Restart FitTrack and try again.")
 	}
 	return s.state(preferences, complete), nil
@@ -49,7 +49,7 @@ func (s *SettingsService) Save(ctx context.Context, preferences settings.Prefere
 		if errors.As(err, &validation) {
 			return SettingsState{}, validation
 		}
-		slog.Error("could not save local settings")
+		slog.Error("could not save local settings", "error", err)
 		return SettingsState{}, errors.New("FitTrack couldn't save your settings. Try again.")
 	}
 	return s.state(saved, true), nil

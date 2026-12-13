@@ -133,6 +133,6 @@ func UserError(err error) error {
 	if err == nil || errors.As(err, &validation) || errors.As(err, &invalidDate) {
 		return err
 	}
-	slog.Error("could not access local weight records")
+	slog.Error("could not access local weight records", "error", err)
 	return errors.New("FitTrack couldn't access your weight records. Try again.")
 }
