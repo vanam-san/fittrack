@@ -161,10 +161,68 @@ async function click(page, label, scope = 'main') {
       page(`(() => {
       const button = [...document.querySelectorAll(${JSON.stringify(scope + ' button')})]
         .find(item => item.textContent.trim() === ${JSON.stringify(label)} && !item.disabled)
+      // Reka tab triggers activate on a left mouse press rather than on click.
+      if (button?.getAttribute('role') === 'tab') {
+        button.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))
+      }
       button?.click()
       return !!button
     })()`),
     label,
+  )
+}
+
+// Reka Select is not a native select. Open it and pick an option with real
+// mouse input, as a user would.
+async function mouseClick(page, cdp, element, description) {
+  const { x, y } = await waitFor(
+    () =>
+      page(`(() => {
+      const element = ${element}
+      if (!element || element.disabled) return null
+      element.scrollIntoView({ block: 'center' })
+      const box = element.getBoundingClientRect()
+      return box.width && box.height
+        ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+        : null
+    })()`),
+    description,
+  )
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await cdp('Input.dispatchMouseEvent', {
+      type,
+      x,
+      y,
+      button: 'left',
+      buttons: type === 'mousePressed' ? 1 : 0,
+      clickCount: 1,
+    })
+  }
+}
+
+const byId = (id) => `document.getElementById(${JSON.stringify(id)})`
+const byLabel = (label, scope = 'main') =>
+  `[...document.querySelectorAll(${JSON.stringify(scope + ' label')})]
+    .find(item => item.textContent.trim().startsWith(${JSON.stringify(label)}))?.control`
+
+async function choose(page, cdp, trigger, option) {
+  await mouseClick(page, cdp, trigger, `the ${option} list`)
+  // Let the list finish opening before reading option positions.
+  await delay(250)
+  await mouseClick(
+    page,
+    cdp,
+    `[...document.querySelectorAll('[role="listbox"] [role="option"]')]
+      .find(item => item.textContent.trim() === ${JSON.stringify(option)})`,
+    `the ${option} option`,
+  )
+  await waitFor(
+    () =>
+      page(
+        `!document.querySelector('[role="listbox"]') && ${trigger}?.textContent.includes(${JSON.stringify(option)})`,
+      ),
+    `${option} to be selected`,
   )
 }
 
@@ -236,18 +294,21 @@ try {
   await inApp(async (page, cdp) => {
     await heading(page, 'Set up FitTrack')
     await waitFor(
-      () => page(`document.querySelector('.fit-sidebar img')?.naturalWidth > 0`),
+      () =>
+        page(`document.querySelector('.fit-sidebar img')?.naturalWidth > 0`),
       'the bundled FitTrack icon',
     )
     await page(`
       for (const [id, value] of Object.entries({
-        'display-name': 'Offline smoke test', 'weight-unit': 'lb', theme: 'dark', calorieGoal: '2050'
+        'display-name': 'Offline smoke test', calorieGoal: '2050'
       })) {
         const control = document.getElementById(id)
         control.value = value
-        control.dispatchEvent(new Event(control.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
+        control.dispatchEvent(new Event('input', { bubbles: true }))
       }
     `)
+    await choose(page, cdp, byId('weight-unit'), 'Pounds (lb)')
+    await choose(page, cdp, byId('theme'), 'Dark')
     await page(`document.querySelector('button[type="submit"]').click()`)
     await heading(page, 'Dashboard')
     assert.ok(
@@ -276,12 +337,8 @@ try {
       })
     }
     assert.equal(await page(`document.activeElement.id`), 'weight-unit')
-    await page(`
-      const unit = document.getElementById('weight-unit')
-      unit.value = 'kg'
-      unit.dispatchEvent(new Event('change', { bubbles: true }))
-      document.querySelector('button[type="submit"]').click()
-    `)
+    await choose(page, cdp, byId('weight-unit'), 'Kilograms (kg)')
+    await page(`document.querySelector('button[type="submit"]').click()`)
     await waitFor(
       () => page(`document.body.textContent.includes('Settings saved.')`),
       'settings confirmation',
@@ -290,13 +347,7 @@ try {
     await openPage(page, 'Workouts')
     await click(page, 'New routine')
     await fill(page, 'Routine name', 'Foundation Strength')
-    const exercise = await waitFor(
-      () =>
-        page(`[...document.querySelectorAll('main form select option')]
-          .find(option => option.textContent.trim() === 'Landmine Press')?.value`),
-      'Landmine Press in the exercise catalog',
-    )
-    await fill(page, 'Exercise', exercise)
+    await choose(page, cdp, byLabel('Exercise', 'main form'), 'Landmine Press')
     await click(page, 'Add exercise')
     await click(page, 'Save routine')
     await visible(page, 'Routine saved.')
@@ -359,30 +410,25 @@ try {
     assert.ok(
       await page(`document.body.textContent.includes('Offline smoke test')`),
     )
-    await visible(page, '81.2 kg', 'section[aria-labelledby="weight-title"]')
-    await visible(
-      page,
-      'Target 78 kg',
-      'section[aria-labelledby="weight-title"]',
-    )
-    await visible(
-      page,
-      '120 kcal',
-      'section[aria-labelledby="nutrition-title"]',
-    )
+    await visible(page, '81.2 kg', '[aria-labelledby="weight-title"]')
+    await visible(page, 'Target 78 kg', '[aria-labelledby="weight-title"]')
+    await visible(page, '120 kcal', '[aria-labelledby="nutrition-title"]')
     await page(
       `Array.from(document.querySelectorAll('nav button')).find(button => button.textContent.trim() === 'Settings').click()`,
     )
     await heading(page, 'Settings')
     assert.equal(
-      await page(`document.getElementById('weight-unit').value`),
-      'kg',
+      await page(`document.getElementById('weight-unit').textContent.trim()`),
+      'Kilograms (kg)',
     )
     assert.equal(
       await page(`document.getElementById('calorieGoal').value`),
       '2050',
     )
-    assert.equal(await page(`document.getElementById('theme').value`), 'dark')
+    assert.equal(
+      await page(`document.getElementById('theme').textContent.trim()`),
+      'Dark',
+    )
 
     await openPage(page, 'Workouts')
     await visible(page, 'Saved before restart')
@@ -419,7 +465,7 @@ try {
     await visible(
       page,
       'Foundation Strength',
-      'section[aria-labelledby="activity-title"]',
+      '[aria-labelledby="activity-title"]',
     )
     await openPage(page, 'Weight')
     await visible(page, '81.2 kg', history)
@@ -452,7 +498,7 @@ try {
     await openPage(page, 'Analytics')
     await fill(page, 'From', today)
     await fill(page, 'To', today)
-    await fill(page, 'Group by', 'daily')
+    await choose(page, cdp, byLabel('Group by', 'main form'), 'Day')
     await click(page, 'Apply filters')
     await visible(page, '300 kcal', analyticsNutrition)
     await visible(page, 'Personal records in this range')
@@ -487,23 +533,19 @@ try {
     }
 
     await openPage(page, 'Settings')
-    await fill(page, 'Weight unit', 'lb')
+    await choose(page, cdp, byId('weight-unit'), 'Pounds (lb)')
     await click(page, 'Save changes')
     await visible(page, 'Settings saved.')
     await openPage(page, 'Dashboard')
-    await visible(page, '177.47 lb', 'section[aria-labelledby="weight-title"]')
-    await visible(
-      page,
-      'Target 171.96 lb',
-      'section[aria-labelledby="weight-title"]',
-    )
+    await visible(page, '177.47 lb', '[aria-labelledby="weight-title"]')
+    await visible(page, 'Target 171.96 lb', '[aria-labelledby="weight-title"]')
     await openPage(page, 'Weight')
     await visible(page, '177.47 lb', history)
     await click(page, 'Delete', history)
     await click(page, 'Delete measurement', '[role="dialog"]')
     await visible(page, 'No measurements in this date range.')
     await openPage(page, 'Dashboard')
-    await visible(page, '185.19 lb', 'section[aria-labelledby="weight-title"]')
+    await visible(page, '185.19 lb', '[aria-labelledby="weight-title"]')
   })
   console.log(
     'Windows WebView smoke passed with external browser traffic blocked.',
