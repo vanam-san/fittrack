@@ -175,19 +175,36 @@ async function click(page, label, scope = 'main') {
 // Reka Select is not a native select. Open it and pick an option with real
 // mouse input, as a user would.
 async function mouseClick(page, cdp, element, description) {
-  const { x, y } = await waitFor(
+  await waitFor(
     () =>
       page(`(() => {
       const element = ${element}
-      if (!element || element.disabled) return null
+      if (!element || element.disabled) return false
       element.scrollIntoView({ block: 'center' })
-      const box = element.getBoundingClientRect()
-      return box.width && box.height
-        ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-        : null
+      return true
     })()`),
     description,
   )
+  // Scrolling a long Select list resizes and moves it on later frames, so
+  // click only once the element holds still and is the one under the point.
+  const locate = () =>
+    page(`(() => {
+      const element = ${element}
+      const box = element?.getBoundingClientRect()
+      if (!box?.width || !box.height) return null
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      return element.contains(document.elementFromPoint(point.x, point.y))
+        ? point
+        : null
+    })()`)
+  const { x, y } = await waitFor(async () => {
+    const first = await locate()
+    await delay(150)
+    const second = await locate()
+    return first && second && first.x === second.x && first.y === second.y
+      ? second
+      : null
+  }, `${description} to settle`)
   await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
   for (const type of ['mousePressed', 'mouseReleased']) {
     await cdp('Input.dispatchMouseEvent', {
@@ -217,13 +234,22 @@ async function choose(page, cdp, trigger, option) {
       .find(item => item.textContent.trim() === ${JSON.stringify(option)})`,
     `the ${option} option`,
   )
-  await waitFor(
-    () =>
-      page(
-        `!document.querySelector('[role="listbox"]') && ${trigger}?.textContent.includes(${JSON.stringify(option)})`,
-      ),
-    `${option} to be selected`,
-  )
+  try {
+    await waitFor(
+      () =>
+        page(
+          `!document.querySelector('[role="listbox"]') && ${trigger}?.textContent.includes(${JSON.stringify(option)})`,
+        ),
+      `${option} to be selected`,
+    )
+  } catch (error) {
+    const state = await page(
+      `({ open: !!document.querySelector('[role="listbox"]'), shown: ${trigger}?.textContent.trim() })`,
+    )
+    throw new Error(
+      `${error.message} (list open: ${state.open}, shown: ${state.shown})`,
+    )
+  }
 }
 
 function visible(page, text, scope = 'main') {
