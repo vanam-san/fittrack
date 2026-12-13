@@ -260,6 +260,6 @@ func UserError(err error) error {
 	if err == nil || errors.As(err, &validation) || errors.As(err, &invalidDate) {
 		return err
 	}
-	slog.Error("could not calculate local analytics")
+	slog.Error("could not calculate local analytics", "error", err)
 	return errors.New("FitTrack couldn't load analytics. Try again.")
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"math"
 	"strings"
 	"time"
@@ -325,5 +326,6 @@ func UserError(err error) error {
 	if errors.As(err, &validation) || err == nil {
 		return err
 	}
+	slog.Error("could not access local workout data", "error", err)
 	return errors.New("FitTrack couldn't access your workout data. Try again.")
 }
