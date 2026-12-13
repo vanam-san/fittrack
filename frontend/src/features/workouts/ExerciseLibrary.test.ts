@@ -2,6 +2,7 @@
 
 import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
+import { Select } from '@/components/ui/select'
 import ExerciseLibrary from './ExerciseLibrary.vue'
 import type { Exercise } from '@/services/workouts'
 
@@ -47,13 +48,17 @@ it('groups exercises alphabetically and combines category and text filters', asy
       'Seated Cable Row',
       'Running',
     ])
-    await library.get('select').setValue('back')
+    const category = async (value: string) => {
+      library.getComponent(Select).vm.$emit('update:modelValue', value)
+      await library.vm.$nextTick()
+    }
+    await category('back')
     await library.get('input[type="search"]').setValue('row')
     expect(library.findAll('h3').map((heading) => heading.text())).toEqual([
       'Custom Row',
       'Seated Cable Row',
     ])
-    await library.get('select').setValue('cardio and conditioning')
+    await category('cardio and conditioning')
     expect(library.text()).toContain('No exercises match your filters.')
   } finally {
     library.unmount()

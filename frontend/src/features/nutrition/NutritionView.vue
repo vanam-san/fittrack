@@ -2,7 +2,18 @@
 import { onMounted, ref } from 'vue'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-vue-next'
 import ConfirmAction from '@/components/ConfirmAction.vue'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { errorMessage, formatDate, formatNumber, localDate } from '@/lib/format'
 import {
   deleteFoodEntry,
@@ -75,6 +86,15 @@ function load() {
 function selectDate(target: string) {
   if (!target || target === date.value) return
   void run(() => refresh(target))
+}
+
+function pickDate(event: Event) {
+  const field = event.target as HTMLInputElement
+  if (field.value && field.validity.valid) selectDate(field.value)
+  // Show the loaded date until the journal changes, and keep the Input's own
+  // model in step with the field.
+  field.value = date.value
+  field.dispatchEvent(new Event('input'))
 }
 
 function shiftDay(step: number) {
@@ -175,36 +195,34 @@ onMounted(load)
         <Plus aria-hidden="true" /> New preset
       </Button>
     </header>
-    <p v-if="error" role="alert" class="fit-panel text-sm text-destructive">
-      {{ error }}
-    </p>
-    <p v-if="notice" role="status" class="text-sm text-primary">{{ notice }}</p>
+    <Alert v-if="error" variant="destructive">
+      <AlertDescription>{{ error }}</AlertDescription>
+    </Alert>
+    <Alert v-if="notice" role="status">
+      <AlertDescription>{{ notice }}</AlertDescription>
+    </Alert>
     <div v-if="!loaded" class="fit-panel text-sm text-muted-foreground">
       <p v-if="busy" role="status">Loading nutrition…</p>
       <Button v-else type="button" variant="outline" @click="load"
         >Retry</Button
       >
     </div>
-    <template v-else>
-      <nav aria-label="Nutrition sections" class="fit-sections">
-        <Button
-          type="button"
-          :variant="section === 'journal' ? 'secondary' : 'ghost'"
-          :aria-current="section === 'journal' ? 'page' : undefined"
-          :disabled="busy"
-          @click="section = 'journal'"
-          >Daily journal</Button
+    <Tabs
+      v-else
+      :model-value="section"
+      class="gap-4"
+      @update:model-value="(value) => (section = value as typeof section)"
+    >
+      <TabsList
+        aria-label="Nutrition sections"
+        class="max-w-full flex-wrap group-data-horizontal/tabs:h-auto"
+      >
+        <TabsTrigger value="journal" :disabled="busy"
+          >Daily journal</TabsTrigger
         >
-        <Button
-          type="button"
-          :variant="section === 'presets' ? 'secondary' : 'ghost'"
-          :aria-current="section === 'presets' ? 'page' : undefined"
-          :disabled="busy"
-          @click="section = 'presets'"
-          >Food presets</Button
-        >
-      </nav>
-      <div v-if="section === 'journal' && day" class="space-y-4">
+        <TabsTrigger value="presets" :disabled="busy">Food presets</TabsTrigger>
+      </TabsList>
+      <TabsContent v-if="day" value="journal" class="space-y-4">
         <section
           class="fit-panel space-y-4"
           aria-label="Daily nutrition totals"
@@ -226,22 +244,14 @@ onMounted(load)
                 @click="shiftDay(-1)"
                 ><ChevronLeft
               /></Button>
-              <input
-                :value="date"
-                class="fit-field"
+              <Input
+                :model-value="date"
                 type="date"
                 min="0001-01-01"
                 max="9999-12-31"
                 aria-label="Journal date"
                 :disabled="busy || !!entry"
-                @change="
-                  (event) => {
-                    const field = event.target as HTMLInputElement
-                    if (field.value && field.validity.valid)
-                      selectDate(field.value)
-                    field.value = date
-                  }
-                "
+                @change="pickDate"
               />
               <Button
                 type="button"
@@ -263,24 +273,27 @@ onMounted(load)
             </div>
           </div>
           <NutritionTotals :total="day.total" prominent />
-          <label v-if="dates.length" class="fit-label max-w-xs"
-            >Logged dates
-            <select
-              class="fit-field"
-              :value="dates.includes(date) ? date : ''"
+          <div v-if="dates.length" class="grid max-w-xs gap-1.5">
+            <Label for="logged-dates">Logged dates</Label>
+            <Select
+              :model-value="dates.includes(date) ? date : undefined"
               :disabled="busy || !!entry"
-              @change="selectDate(($event.target as HTMLSelectElement).value)"
+              @update:model-value="(value) => selectDate(String(value))"
             >
-              <option value="" disabled>Choose a date</option>
-              <option
-                v-for="loggedDate in dates"
-                :key="loggedDate"
-                :value="loggedDate"
-              >
-                {{ formatDate(loggedDate) }}
-              </option>
-            </select>
-          </label>
+              <SelectTrigger id="logged-dates" class="w-full">
+                <SelectValue placeholder="Choose a date" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  v-for="loggedDate in dates"
+                  :key="loggedDate"
+                  :value="loggedDate"
+                >
+                  {{ formatDate(loggedDate) }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </section>
         <EntryEditor
           v-if="entry"
@@ -358,8 +371,8 @@ onMounted(load)
             </li>
           </ul>
         </section>
-      </div>
-      <div v-else-if="section === 'presets'" class="space-y-4">
+      </TabsContent>
+      <TabsContent value="presets" class="space-y-4">
         <form
           v-if="draft"
           class="fit-panel space-y-4"
@@ -386,7 +399,10 @@ onMounted(load)
         >
           Save frequently logged foods to add them to any date.
         </p>
-        <ul v-else class="grid gap-3 @min-[44rem]/main:grid-cols-2">
+        <ul
+          v-else-if="presets.length"
+          class="grid gap-3 @min-[44rem]/main:grid-cols-2"
+        >
           <li
             v-for="preset in presets"
             :key="preset.id"
@@ -421,8 +437,8 @@ onMounted(load)
             </div>
           </li>
         </ul>
-      </div>
-    </template>
+      </TabsContent>
+    </Tabs>
     <ConfirmAction
       :action="confirmation"
       @close="confirmation = null"

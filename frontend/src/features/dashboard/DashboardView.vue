@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Activity, Dumbbell, Flame, Scale } from 'lucide-vue-next'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
 import NutritionTotals from '@/features/nutrition/NutritionTotals.vue'
-import { formatDate, localDate } from '@/lib/format'
+import { formatDate, formatNumber, localDate } from '@/lib/format'
 import { formatWeight } from '@/lib/weight'
 import { loadNutritionDay, type Day } from '@/services/nutrition'
 import type { Preferences } from '@/services/settings'
@@ -46,11 +48,33 @@ onMounted(async () => {
   else weightError.value = true
 })
 
-const macros = [
-  { label: 'Protein', key: 'proteinGoal' },
-  { label: 'Carbohydrates', key: 'carbohydrateGoal' },
-  { label: 'Fat', key: 'fatGoal' },
+const goalFields = [
+  { label: 'Calories', unit: 'kcal', goal: 'calorieGoal', total: 'calories' },
+  { label: 'Protein', unit: 'g', goal: 'proteinGoal', total: 'protein' },
+  {
+    label: 'Carbohydrates',
+    unit: 'g',
+    goal: 'carbohydrateGoal',
+    total: 'carbohydrates',
+  },
+  { label: 'Fat', unit: 'g', goal: 'fatGoal', total: 'fat' },
 ] as const
+
+// Compare today's intake with each goal that is set.
+const goals = computed(() =>
+  goalFields
+    .filter((field) => props.preferences[field.goal] > 0)
+    .map((field) => {
+      const target = props.preferences[field.goal]
+      const eaten = nutrition.value?.total[field.total] ?? 0
+      return {
+        ...field,
+        target,
+        eaten,
+        percent: Math.min(100, Math.round((eaten / target) * 100)),
+      }
+    }),
+)
 </script>
 
 <template>
@@ -71,166 +95,165 @@ const macros = [
     <div
       class="grid gap-4 @min-[32rem]/main:grid-cols-2 @min-[48rem]/main:grid-cols-3"
     >
-      <section
-        class="fit-panel flex flex-col items-start gap-4"
-        aria-labelledby="nutrition-title"
-      >
-        <div class="flex items-center gap-3">
+      <Card role="region" aria-labelledby="nutrition-title">
+        <CardHeader class="flex items-center gap-3">
           <span class="fit-icon"><Flame :size="18" aria-hidden="true" /></span>
           <h2 id="nutrition-title" class="font-semibold">Today’s nutrition</h2>
-        </div>
-        <NutritionTotals
-          v-if="nutrition?.groups?.some((group) => group.entries?.length)"
-          :total="nutrition.total"
-        />
-        <p v-else class="text-sm text-muted-foreground">
-          {{
-            nutritionError
-              ? 'Could not load today’s nutrition.'
-              : nutrition
-                ? 'No food logged today.'
-                : 'Loading nutrition…'
-          }}
-        </p>
-        <p v-if="preferences.calorieGoal" class="text-sm">
-          Daily goal
-          <strong class="ml-1"
-            >{{ preferences.calorieGoal.toLocaleString() }} kcal</strong
+        </CardHeader>
+        <CardContent class="flex-1 space-y-4">
+          <NutritionTotals
+            v-if="nutrition?.groups?.some((group) => group.entries?.length)"
+            :total="nutrition.total"
+          />
+          <p v-else class="text-muted-foreground">
+            {{
+              nutritionError
+                ? 'Could not load today’s nutrition.'
+                : nutrition
+                  ? 'No food logged today.'
+                  : 'Loading nutrition…'
+            }}
+          </p>
+          <ul
+            v-if="goals.length && nutrition"
+            class="space-y-3 border-t border-border pt-3"
+            aria-label="Daily goals"
           >
-        </p>
-        <dl
-          v-if="macros.some(({ key }) => preferences[key] > 0)"
-          class="space-y-2 border-t border-border pt-3 text-sm"
-        >
-          <div
-            v-for="macro in macros"
-            :key="macro.key"
-            class="flex justify-between gap-2"
+            <li v-for="goal in goals" :key="goal.goal" class="space-y-1.5">
+              <p class="flex justify-between gap-2">
+                <span class="text-muted-foreground">{{ goal.label }}</span>
+                <span class="tabular-nums"
+                  >{{ formatNumber(goal.eaten) }} /
+                  {{ formatNumber(goal.target) }} {{ goal.unit }}</span
+                >
+              </p>
+              <Progress
+                :model-value="goal.percent"
+                :aria-label="`${goal.label}: ${goal.percent}% of daily goal`"
+              />
+            </li>
+          </ul>
+        </CardContent>
+        <CardFooter>
+          <Button
+            type="button"
+            variant="outline"
+            @click="emit('navigate', 'nutrition')"
+            >Open journal</Button
           >
-            <dt class="text-muted-foreground">{{ macro.label }}</dt>
-            <dd v-if="preferences[macro.key]">
-              {{ preferences[macro.key] }} g
-            </dd>
-            <dd v-else aria-label="No goal">—</dd>
-          </div>
-        </dl>
-        <Button
-          type="button"
-          variant="outline"
-          class="mt-auto"
-          @click="emit('navigate', 'nutrition')"
-          >Open journal</Button
-        >
-      </section>
-      <section
-        class="fit-panel flex flex-col items-start gap-4"
-        aria-labelledby="weight-title"
-      >
-        <div class="flex items-center gap-3">
+        </CardFooter>
+      </Card>
+      <Card role="region" aria-labelledby="weight-title">
+        <CardHeader class="flex items-center gap-3">
           <span class="fit-icon"><Scale :size="18" aria-hidden="true" /></span>
           <h2 id="weight-title" class="font-semibold">Latest weight</h2>
-        </div>
-        <div v-if="weight?.latest">
-          <p class="text-xl font-semibold tabular-nums">
-            {{ formatWeight(weight.latest.weightKg, preferences.weightUnit) }}
+        </CardHeader>
+        <CardContent class="flex-1 space-y-4">
+          <div v-if="weight?.latest">
+            <p class="text-xl font-semibold tabular-nums">
+              {{ formatWeight(weight.latest.weightKg, preferences.weightUnit) }}
+            </p>
+            <p class="text-muted-foreground">
+              {{ formatDate(weight.latest.date) }}
+            </p>
+          </div>
+          <p v-else class="text-muted-foreground">
+            {{
+              weightError
+                ? 'Could not load weight.'
+                : weight
+                  ? 'No measurements recorded yet.'
+                  : 'Loading weight…'
+            }}
           </p>
-          <p class="text-sm text-muted-foreground">
-            {{ formatDate(weight.latest.date) }}
+          <p v-if="weight?.goalKg != null" class="text-muted-foreground">
+            Target {{ formatWeight(weight.goalKg, preferences.weightUnit) }}
           </p>
-        </div>
-        <p v-else class="text-sm text-muted-foreground">
-          {{
-            weightError
-              ? 'Could not load weight.'
-              : weight
-                ? 'No measurements recorded yet.'
-                : 'Loading weight…'
-          }}
-        </p>
-        <p v-if="weight?.goalKg != null" class="text-sm text-muted-foreground">
-          Target {{ formatWeight(weight.goalKg, preferences.weightUnit) }}
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          class="mt-auto"
-          @click="emit('navigate', 'weight')"
-          >Open weight log</Button
-        >
-      </section>
-      <section
-        class="fit-panel flex flex-col items-start gap-4"
-        aria-labelledby="workout-title"
-      >
-        <div class="flex items-center gap-3">
+        </CardContent>
+        <CardFooter>
+          <Button
+            type="button"
+            variant="outline"
+            @click="emit('navigate', 'weight')"
+            >Open weight log</Button
+          >
+        </CardFooter>
+      </Card>
+      <Card role="region" aria-labelledby="workout-title">
+        <CardHeader class="flex items-center gap-3">
           <span class="fit-icon"
             ><Dumbbell :size="18" aria-hidden="true"
           /></span>
           <h2 id="workout-title" class="font-semibold">Workouts</h2>
-        </div>
-        <div v-if="workouts?.active" class="text-sm">
-          <p class="font-medium">{{ workouts.active.name }}</p>
-          <p class="text-muted-foreground">
+        </CardHeader>
+        <CardContent class="flex-1">
+          <div v-if="workouts?.active">
+            <p class="font-medium">{{ workouts.active.name }}</p>
+            <p class="text-muted-foreground">
+              {{
+                workouts.active.status === 'paused'
+                  ? 'Paused workout'
+                  : 'Workout in progress'
+              }}
+            </p>
+          </div>
+          <div v-else-if="workouts?.history?.[0]">
+            <p class="font-medium">{{ workouts.history[0].name }}</p>
+            <p class="text-muted-foreground">
+              Completed {{ formatDate(workouts.history[0].date) }}
+            </p>
+          </div>
+          <p v-else class="text-muted-foreground">
             {{
-              workouts.active.status === 'paused'
-                ? 'Paused workout'
-                : 'Workout in progress'
+              workoutError
+                ? 'Could not load workouts.'
+                : workouts
+                  ? 'No workouts recorded yet.'
+                  : 'Loading workouts…'
             }}
           </p>
-        </div>
-        <div v-else-if="workouts?.history?.[0]" class="text-sm">
-          <p class="font-medium">{{ workouts.history[0].name }}</p>
-          <p class="text-muted-foreground">
-            Completed {{ formatDate(workouts.history[0].date) }}
-          </p>
-        </div>
-        <p v-else class="text-sm text-muted-foreground">
-          {{
-            workoutError
-              ? 'Could not load workouts.'
-              : workouts
-                ? 'No workouts recorded yet.'
-                : 'Loading workouts…'
-          }}
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          class="mt-auto"
-          @click="emit('navigate', 'workouts')"
-        >
-          {{ workouts?.active ? 'Open current workout' : 'Open workouts' }}
-        </Button>
-      </section>
+        </CardContent>
+        <CardFooter>
+          <Button
+            type="button"
+            variant="outline"
+            @click="emit('navigate', 'workouts')"
+          >
+            {{ workouts?.active ? 'Open current workout' : 'Open workouts' }}
+          </Button>
+        </CardFooter>
+      </Card>
     </div>
 
-    <section class="fit-panel" aria-labelledby="activity-title">
-      <div class="flex items-center gap-3">
+    <Card role="region" aria-labelledby="activity-title">
+      <CardHeader class="flex items-center gap-3">
         <span class="fit-icon"><Activity :size="18" aria-hidden="true" /></span>
         <h2 id="activity-title" class="font-semibold">Recent activity</h2>
-      </div>
-      <ul v-if="workouts?.history?.length" class="mt-4 divide-y text-sm">
-        <li
-          v-for="session in workouts.history.slice(0, 3)"
-          :key="session.id"
-          class="flex flex-wrap justify-between gap-2 py-2"
-        >
-          <span>{{ session.name }}</span>
-          <span class="text-muted-foreground">{{
-            formatDate(session.date)
-          }}</span>
-        </li>
-      </ul>
-      <p v-else-if="workouts" class="mt-4 text-sm text-muted-foreground">
-        Completed workouts will appear here.
-      </p>
-      <p v-else class="mt-4 text-sm text-muted-foreground">
-        {{
-          workoutError
-            ? 'Could not load recent workouts.'
-            : 'Loading recent workouts…'
-        }}
-      </p>
-    </section>
+      </CardHeader>
+      <CardContent>
+        <ul v-if="workouts?.history?.length" class="divide-y">
+          <li
+            v-for="session in workouts.history.slice(0, 3)"
+            :key="session.id"
+            class="flex flex-wrap justify-between gap-2 py-2"
+          >
+            <span>{{ session.name }}</span>
+            <span class="text-muted-foreground">{{
+              formatDate(session.date)
+            }}</span>
+          </li>
+        </ul>
+        <p v-else-if="workouts" class="text-muted-foreground">
+          Completed workouts will appear here.
+        </p>
+        <p v-else class="text-muted-foreground">
+          {{
+            workoutError
+              ? 'Could not load recent workouts.'
+              : 'Loading recent workouts…'
+          }}
+        </p>
+      </CardContent>
+    </Card>
   </div>
 </template>

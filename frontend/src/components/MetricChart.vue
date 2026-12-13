@@ -68,6 +68,15 @@ function rowLabel(index: number) {
   return formatDateRange(date, props.periodEnds?.[index] ?? date)
 }
 
+// Series colours come from the theme's --chart-* tokens in style.css.
+function themeColors() {
+  const style = getComputedStyle(document.documentElement)
+  const colors = [1, 2, 3, 4, 5]
+    .map((index) => style.getPropertyValue(`--chart-${index}`).trim())
+    .filter(Boolean)
+  return colors.length ? colors : undefined
+}
+
 function draw() {
   if (!plot.value || props.empty || !plot.value.clientWidth) return
   chart ??= init(plot.value, undefined, { renderer: 'canvas' })
@@ -78,9 +87,7 @@ function draw() {
   const option: ChartOption = {
     animation: false,
     useUTC: true,
-    color: dark
-      ? ['#60a5fa', '#fbbf24', '#4ade80']
-      : ['#2563eb', '#b45309', '#15803d'],
+    color: themeColors(),
     grid: {
       top: 38,
       left: 12,

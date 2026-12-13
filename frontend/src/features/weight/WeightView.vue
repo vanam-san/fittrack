@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import ConfirmAction from '@/components/ConfirmAction.vue'
 import DateRangeFields from '@/components/DateRangeFields.vue'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -164,12 +165,12 @@ onMounted(async () => {
 <template>
   <div class="fit-page">
     <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">Weight</h1>
-    <p v-if="status" role="status" class="text-sm text-muted-foreground">
-      {{ status }}
-    </p>
-    <p v-if="saveError" role="alert" class="text-sm text-destructive">
-      {{ saveError }}
-    </p>
+    <Alert v-if="status" role="status">
+      <AlertDescription>{{ status }}</AlertDescription>
+    </Alert>
+    <Alert v-if="saveError" variant="destructive">
+      <AlertDescription>{{ saveError }}</AlertDescription>
+    </Alert>
     <div class="grid gap-4 @min-[44rem]/main:grid-cols-2">
       <section
         class="fit-panel space-y-4"
@@ -196,6 +197,7 @@ onMounted(async () => {
                 id="measurement-weight"
                 v-model="amount"
                 type="number"
+                min="0"
                 step="any"
                 required
                 :disabled="busy"
@@ -255,6 +257,7 @@ onMounted(async () => {
               id="target-weight"
               v-model="target"
               type="number"
+              min="0"
               step="any"
               required
               :disabled="busy"
@@ -283,9 +286,9 @@ onMounted(async () => {
           >Apply range</Button
         >
       </form>
-      <p v-if="trendError" role="alert" class="text-sm text-destructive">
-        {{ trendError }}
-      </p>
+      <Alert v-if="trendError" variant="destructive">
+        <AlertDescription>{{ trendError }}</AlertDescription>
+      </Alert>
       <p v-else-if="!trend" role="status" class="text-sm text-muted-foreground">
         Loading measurements…
       </p>
