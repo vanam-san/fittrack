@@ -3,6 +3,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App.vue'
+import { Select } from '@/components/ui/select'
 import { loadSettings, saveSettings } from '@/services/settings'
 import {
   ChooseInput,
@@ -85,7 +86,13 @@ describe('FitTrack settings', () => {
       await flushPromises()
       expect(app.get('h1').text()).toBe('Set up FitTrack')
       await app.get<HTMLInputElement>('#display-name').setValue('Sam')
-      await app.get<HTMLSelectElement>('#weight-unit').setValue('lb')
+      // Reka Select is not a native select, so choose a value through its model.
+      app
+        .findAllComponents(Select)
+        .find((select) => select.find('#weight-unit').exists())!
+        .vm.$emit('update:modelValue', 'lb')
+      await flushPromises()
+      expect(app.get('#weight-unit').text()).toContain('Pounds (lb)')
 
       await app.get('form').trigger('submit')
       await flushPromises()

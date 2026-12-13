@@ -67,11 +67,11 @@
   --border: oklch(0.922 0 0);
   --input: #72877d;
   --ring: #29775f;
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --chart-1: #13614d;
+  --chart-2: #b45309;
+  --chart-3: #2563eb;
+  --chart-4: #3f9c7d;
+  --chart-5: #7c3aed;
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
@@ -88,7 +88,7 @@
   --foreground: oklch(0.985 0 0);
   --card: #18231f;
   --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
+  --popover: #18231f;
   --popover-foreground: oklch(0.985 0 0);
   --primary: #90dbc1;
   --primary-foreground: oklch(0.205 0 0);
@@ -101,12 +101,12 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: #61776c;
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --ring: #5fb89a;
+  --chart-1: #90dbc1;
+  --chart-2: #fbbf24;
+  --chart-3: #60a5fa;
+  --chart-4: #4fb893;
+  --chart-5: #c4b5fd;
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -147,32 +147,12 @@
   @apply space-y-5 sm:space-y-6;
 }
 
-.fit-sections {
-  @apply flex flex-wrap gap-1 border-b pb-2;
-}
-
-.fit-sections [aria-current='page'] {
-  @apply bg-accent text-accent-foreground;
-}
-
 .fit-panel {
   @apply min-w-0 rounded-2xl border bg-card p-4 text-card-foreground wrap-anywhere sm:p-6;
 }
 
 .fit-icon {
   @apply grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground;
-}
-
-.fit-select {
-  @apply h-9 w-full min-w-0 rounded-lg border border-input bg-card px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50;
-}
-
-.fit-label {
-  @apply block min-w-0 space-y-1 text-sm font-medium;
-}
-
-.fit-field {
-  @apply min-h-9 w-full min-w-0 rounded-lg border border-input bg-card px-2.5 py-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-55;
 }
 
 :root {

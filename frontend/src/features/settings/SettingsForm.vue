@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { reactive, watch } from 'vue'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import type { Preferences } from '@/services/settings'
 
 const props = defineProps<{
@@ -58,18 +66,36 @@ function submit() {
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="space-y-2">
           <Label for="weight-unit">Weight unit</Label>
-          <select id="weight-unit" v-model="form.weightUnit" class="fit-select">
-            <option value="kg">Kilograms (kg)</option>
-            <option value="lb">Pounds (lb)</option>
-          </select>
+          <Select
+            :model-value="form.weightUnit"
+            :disabled="saving"
+            @update:model-value="(value) => (form.weightUnit = String(value))"
+          >
+            <SelectTrigger id="weight-unit" class="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="kg">Kilograms (kg)</SelectItem>
+              <SelectItem value="lb">Pounds (lb)</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <div class="space-y-2">
           <Label for="theme">Appearance</Label>
-          <select id="theme" v-model="form.theme" class="fit-select">
-            <option value="system">Match system</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
+          <Select
+            :model-value="form.theme"
+            :disabled="saving"
+            @update:model-value="(value) => (form.theme = String(value))"
+          >
+            <SelectTrigger id="theme" class="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="system">Match system</SelectItem>
+              <SelectItem value="light">Light</SelectItem>
+              <SelectItem value="dark">Dark</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
     </fieldset>
@@ -94,9 +120,9 @@ function submit() {
       </div>
     </fieldset>
 
-    <p v-if="error" role="alert" class="text-sm text-destructive">
-      {{ error }}
-    </p>
+    <Alert v-if="error" variant="destructive">
+      <AlertDescription>{{ error }}</AlertDescription>
+    </Alert>
     <div class="flex flex-wrap items-center gap-3">
       <Button type="submit" :disabled="saving">
         {{

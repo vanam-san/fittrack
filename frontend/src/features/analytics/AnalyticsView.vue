@@ -2,8 +2,16 @@
 import { computed, onMounted, ref } from 'vue'
 import DateRangeFields from '@/components/DateRangeFields.vue'
 import MetricChart from '@/components/MetricChart.vue'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import NutritionTotals from '@/features/nutrition/NutritionTotals.vue'
 import WeightTrend from '@/features/weight/WeightTrend.vue'
 import {
@@ -179,24 +187,28 @@ onMounted(refresh)
       <DateRangeFields v-model:from="filters.from" v-model:to="filters.to" />
       <div class="space-y-1.5">
         <Label for="report-grouping">Group by</Label>
-        <select
-          id="report-grouping"
-          v-model="filters.grouping"
-          class="fit-select"
+        <Select
+          :model-value="filters.grouping"
+          @update:model-value="(value) => (filters.grouping = String(value))"
         >
-          <option value="daily">Day</option>
-          <option value="weekly">Week</option>
-          <option value="monthly">Month</option>
-        </select>
+          <SelectTrigger id="report-grouping" class="min-w-28">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="daily">Day</SelectItem>
+            <SelectItem value="weekly">Week</SelectItem>
+            <SelectItem value="monthly">Month</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
       <Button type="submit" :disabled="loading">Apply filters</Button>
     </form>
     <p v-if="loading" role="status" class="text-sm text-muted-foreground">
       Calculating analytics…
     </p>
-    <p v-else-if="error" role="alert" class="text-sm text-destructive">
-      {{ error }}
-    </p>
+    <Alert v-else-if="error" variant="destructive">
+      <AlertDescription>{{ error }}</AlertDescription>
+    </Alert>
 
     <template v-else-if="report">
       <section
@@ -317,35 +329,46 @@ onMounted(refresh)
         >
           <div class="min-w-0 space-y-1.5">
             <Label for="analytics-exercise">Exercise</Label>
-            <select
-              id="analytics-exercise"
-              v-model="selectedExerciseId"
-              class="fit-select max-w-full"
-              @change="selectedMetricKey = ''"
+            <Select
+              :model-value="selectedExerciseId"
+              @update:model-value="
+                (value) => {
+                  selectedExerciseId = Number(value)
+                  selectedMetricKey = ''
+                }
+              "
             >
-              <option
-                v-for="item in report.exercises"
-                :key="item.id"
-                :value="item.id"
-              >
-                {{ item.name }}
-              </option>
-            </select>
+              <SelectTrigger id="analytics-exercise" class="max-w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem
+                  v-for="item in report.exercises"
+                  :key="item.id"
+                  :value="item.id"
+                >
+                  {{ item.name }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div v-if="metricKeys.length > 1" class="min-w-0 space-y-1.5">
             <Label for="analytics-metric">Metric</Label>
-            <select
-              id="analytics-metric"
-              :value="metricKey"
-              class="fit-select"
-              @change="
-                selectedMetricKey = ($event.target as HTMLSelectElement).value
+            <Select
+              :model-value="metricKey"
+              @update:model-value="
+                (value) => (selectedMetricKey = String(value))
               "
             >
-              <option v-for="key in metricKeys" :key="key" :value="key">
-                {{ metrics[key].name }}
-              </option>
-            </select>
+              <SelectTrigger id="analytics-metric">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="key in metricKeys" :key="key" :value="key">
+                  {{ metrics[key].name }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
         <template v-if="exercise && metric">

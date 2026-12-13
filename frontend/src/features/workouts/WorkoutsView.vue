@@ -2,7 +2,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { Plus } from 'lucide-vue-next'
 import ConfirmAction from '@/components/ConfirmAction.vue'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { errorMessage, formatDate } from '@/lib/format'
 import ExerciseLibrary from './ExerciseLibrary.vue'
 import RoutineEditor from './RoutineEditor.vue'
@@ -238,40 +240,41 @@ onMounted(load)
         <Plus aria-hidden="true" /> New routine
       </Button>
     </header>
-    <p v-if="error" role="alert" class="fit-panel text-sm text-destructive">
-      {{ error }}
-    </p>
-    <p v-if="notice" role="status" class="text-sm text-primary">{{ notice }}</p>
+    <Alert v-if="error" variant="destructive">
+      <AlertDescription>{{ error }}</AlertDescription>
+    </Alert>
+    <Alert v-if="notice" role="status">
+      <AlertDescription>{{ notice }}</AlertDescription>
+    </Alert>
     <div v-if="!overview" class="fit-panel text-sm text-muted-foreground">
       <p v-if="busy" role="status">Loading workouts…</p>
       <Button v-else type="button" variant="outline" @click="load"
         >Retry</Button
       >
     </div>
-    <template v-else>
-      <nav aria-label="Workout sections" class="fit-sections">
-        <Button
+    <Tabs
+      v-else
+      :model-value="section"
+      class="gap-4"
+      @update:model-value="(value) => (section = value as typeof section)"
+    >
+      <TabsList
+        aria-label="Workout sections"
+        class="max-w-full flex-wrap group-data-horizontal/tabs:h-auto"
+      >
+        <TabsTrigger
           v-for="item in sections"
           :key="item.key"
-          type="button"
-          :variant="section === item.key ? 'secondary' : 'ghost'"
-          :aria-current="section === item.key ? 'page' : undefined"
+          :value="item.key"
           :disabled="busy"
-          @click="section = item.key"
-          >{{ item.label }}</Button
+          >{{ item.label }}</TabsTrigger
         >
-        <Button
-          v-if="overview.active"
-          type="button"
-          :variant="section === 'live' ? 'secondary' : 'ghost'"
-          :aria-current="section === 'live' ? 'page' : undefined"
-          :disabled="busy"
-          @click="section = 'live'"
-          >Current workout</Button
+        <TabsTrigger v-if="overview.active" value="live" :disabled="busy"
+          >Current workout</TabsTrigger
         >
-      </nav>
+      </TabsList>
 
-      <div v-if="section === 'routines'" class="space-y-4">
+      <TabsContent value="routines" class="space-y-4">
         <RoutineEditor
           v-if="edit"
           :key="edit.id"
@@ -288,7 +291,10 @@ onMounted(load)
           Create a routine to plan exercises, sets, and rest before you start
           training.
         </p>
-        <ul v-else class="grid gap-3 @min-[44rem]/main:grid-cols-2">
+        <ul
+          v-else-if="overview.routines?.length"
+          class="grid gap-3 @min-[44rem]/main:grid-cols-2"
+        >
           <li
             v-for="routine in overview.routines"
             :key="routine.id"
@@ -334,17 +340,18 @@ onMounted(load)
             </div>
           </li>
         </ul>
-      </div>
+      </TabsContent>
 
-      <ExerciseLibrary
-        v-else-if="section === 'library'"
-        ref="library"
-        :exercises="overview.exercises ?? []"
-        :busy="busy"
-        @save="saveExercise"
-      />
+      <TabsContent value="library">
+        <ExerciseLibrary
+          ref="library"
+          :exercises="overview.exercises ?? []"
+          :busy="busy"
+          @save="saveExercise"
+        />
+      </TabsContent>
 
-      <div v-else-if="section === 'history'" class="space-y-4">
+      <TabsContent value="history" class="space-y-4">
         <template v-if="historyDetail">
           <div class="flex flex-wrap gap-2">
             <Button
@@ -422,19 +429,20 @@ onMounted(load)
             </li>
           </ul>
         </div>
-      </div>
+      </TabsContent>
 
-      <WorkoutSession
-        v-else-if="overview.active"
-        :key="overview.active.id"
-        :session="overview.active"
-        :busy="busy"
-        @status="changeStatus"
-        @add="(id) => updateLive((sessionId) => addSet(sessionId, id))"
-        @save="logSet"
-        @skip="updateLive(skipRest)"
-      />
-    </template>
+      <TabsContent v-if="overview.active" value="live">
+        <WorkoutSession
+          :key="overview.active.id"
+          :session="overview.active"
+          :busy="busy"
+          @status="changeStatus"
+          @add="(id) => updateLive((sessionId) => addSet(sessionId, id))"
+          @save="logSet"
+          @skip="updateLive(skipRest)"
+        />
+      </TabsContent>
+    </Tabs>
     <ConfirmAction
       :action="confirmation"
       @close="confirmation = null"
